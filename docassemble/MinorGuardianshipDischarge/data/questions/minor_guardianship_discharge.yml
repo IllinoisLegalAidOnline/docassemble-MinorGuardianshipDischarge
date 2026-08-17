@@ -30,8 +30,8 @@ sections:
   - section_child: Child
   - section_guardian: Guardian
   - section_family: Child's parents, caregivers, and relatives
-  - section_user: About you
   - section_filing: Court and filing details
+  - section_user: About you
   - section_download: Download
 ---
 # interview order block
@@ -73,18 +73,18 @@ code: |
   other_parties.gather()
   others_agree
 
-  nav.set_section('section_user')
-  users[0].name.first
-  users[0].address.address
-  users[0].has_email_address
-  #users[0].housing
-
   nav.set_section('section_filing')
   if trial_court_index == -1:
     cook_district
   if has_court_date:
     hearing_date
     hearing_type
+
+  nav.set_section('section_user')
+  users[0].name.first
+  users[0].address.address
+  users[0].has_email_address
+  #users[0].housing
   e_signature
   set_progress(100)
   nav.set_section('section_download')
@@ -1768,30 +1768,6 @@ review:
       * ${party.name_full()}
       % endfor
   - note: |
-      <h4>About you</h4>
-  - Edit: users[0].name.first
-    button: |
-      **Your name:**
-      ${users[0].name_full()}
-  - Edit: users[0].address.address
-    button: |
-      **Your address:**
-      ${users[0].address.on_one_line(bare=True)}
-  - Edit: users[0].has_email_address
-    button: |
-      **Your contact info:**
-
-      % if users[0].phone_number != "":
-      * Phone number: ${phone_number_formatted(users[0].phone_number)}
-      % else:
-      * Phone number: None entered
-      % endif
-      % if users[0].has_email_address:
-      * Email address: ${users[0].email}
-      % else:
-      * Email address: None entered
-      % endif
-  - note: |
       <h4>Court and filing details</h4>
   - Edit: 
       - trial_court_index
@@ -1876,6 +1852,30 @@ review:
       None entered
       % endif
     show if: hearing_type['remote'] == True and has_court_date 
+  - note: |
+      <h4>About you</h4>
+  - Edit: users[0].name.first
+    button: |
+      **Your name:**
+      ${users[0].name_full()}
+  - Edit: users[0].address.address
+    button: |
+      **Your address:**
+      ${users[0].address.on_one_line(bare=True)}
+  - Edit: users[0].has_email_address
+    button: |
+      **Your contact info:**
+
+      % if users[0].phone_number != "":
+      * Phone number: ${phone_number_formatted(users[0].phone_number)}
+      % else:
+      * Phone number: None entered
+      % endif
+      % if users[0].has_email_address:
+      * Email address: ${users[0].email}
+      % else:
+      * Email address: None entered
+      % endif
   - Edit: e_signature
     button: |
       **Do you want to add your e-signature to your forms?**
