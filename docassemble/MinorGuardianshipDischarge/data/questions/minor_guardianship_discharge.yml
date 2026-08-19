@@ -1566,6 +1566,10 @@ review:
       % else:
       * Email address: None entered
       % endif
+  - Edit: e_signature
+    button: |
+      **Do you want to add your e-signature to your forms?**
+      ${ word(yesno(e_signature)) }
 ---
 id: filing review screen
 section: Court and filing details
@@ -1658,10 +1662,6 @@ review:
       None entered
       % endif
     show if: hearing_type['remote'] == True and has_court_date 
-  - Edit: e_signature
-    button: |
-      **Do you want to add your e-signature to your forms?**
-      ${ word(yesno(e_signature)) }
 ---
 id: review screen
 event: review_answers
