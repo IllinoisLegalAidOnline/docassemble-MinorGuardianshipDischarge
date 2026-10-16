@@ -16,6 +16,7 @@ objects:
   - other_parties[i].jail_delivery_address: ALAddress
   - child: ALIndividual
   - child.jail_delivery_address: ALAddress
+  - court_list: ALCourtLoader.using(file_name='docassemble.ILAO:data/sources/il_courts_plus.xlsx')
 ---
 code: |
   al_form_type = 'starts_case'
@@ -85,6 +86,9 @@ code: |
   nav.set_section('section_filing')
   if trial_court_index == -1:
     cook_district
+  elif trial_court_index == -2:
+    kane_district
+  courthouse_info
   if has_court_date:
     hearing_date
     hearing_type
@@ -163,7 +167,7 @@ subquestion: |
   
   **Note:** This Easy Form makes forms for just one child. If you want to end the guardianship of more than one child, you will have to make a separate set of forms for each child.
  
-  To learn more, read ILAO's article about [**ending a guardianship**](https://www.illinoislegalaid.org/node/30466).
+  To learn more, see ILAO's [**Ending guardianship of a child FAQ**](https://www.illinoislegalaid.org/node/30466).
 field: sees_nav_bar
 ---
 id: instructions
@@ -226,6 +230,8 @@ terms:
 
       If the child does not have any of the above relatives, their next closest adult relatives will need to be notified. They could be the child's grandparents, aunts, or uncles.
 ---
+sets:
+  - child.name.first
 id: child name
 question: |
   What is the name of the child whose guardianship you want to end?
@@ -290,7 +296,7 @@ question: |
 subquestion: |
   Based on your answers, ${child.name_full()} is no longer a minor child. The guardianship of a child automatically ends once the child turns 18 years old.
 
-  This program cannot be used to end the guardianship of an adult. For more information about adult guardianships, check out ILAO's article about [**changing adult guardianship**](https://www.illinoislegalaid.org/node/97451).
+  This program cannot be used to end the guardianship of an adult. For more information about adult guardianships, see ILAO's article about [**changing adult guardianship**](https://www.illinoislegalaid.org/node/97451).
   
   Click **Back** if you made a mistake, or you can talk with a lawyer to discuss your options. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
 buttons:
@@ -403,13 +409,13 @@ subquestion: |
 fields:
   - no label: court_in_il
     datatype: yesnoradio
-  - In which county were they appointed guardian?: original_county_index
-    datatype: integer
-    show if: court_in_il
+  - In which county were they appointed guardian?: original_county
+    js show if: |
+      val('court_in_il') === true
     help: |
       You should pick the county where the court that ordered the guardianship is. This may or may not be the same county as the one ${other_parties[0].name_full()} lives in.
     code: |
-      court_county_lookup()
+      il_county_list
 ---
 id: court not illinois kickout
 event: court_not_il_kickout
@@ -422,15 +428,6 @@ subquestion: |
 buttons:
   - Exit: exit
   - Restart: restart
----
-depends on:
-  - original_county_index
-code: |
-  if original_county_index == -1:
-    original_court = court_list.as_court('original_court', 15)
-    original_court.address.county = "Cook"
-  else:
-    original_court = court_list.as_court('original_court', original_county_index)
 ---
 id: case number
 question: |
@@ -604,7 +601,7 @@ question: |
 subquestion: |  
   If you cannot find ${x.name_full()}'s address to notify them in person or by mail, you will have to give them notice of the guardianship by publishing in a newspaper.
 
-  How you ask a newspaper to publish notice of the guardianship varies. In some counties, the Circuit Clerk will send the case information to the newspaper. In others, you might have to send the information to the newspaper yourself. Ask the Circuit Clerk how to publish notice. You can also visit [**Illinois Court Help**](https://www.ilcourthelp.gov/) or call or text (833) 411-1121 to ask about the process in your county.
+  How you ask a newspaper to publish notice of the guardianship varies. In some counties, the Circuit Clerk will send the case information to the newspaper. In others, you might have to send the information to the newspaper yourself. Ask the Circuit Clerk how to publish notice. You can also visit [**Illinois Court Help**](https://www.ilcourthelp.gov/) or call or text <a href="tel:833-411-1121">**Call (833) 411-1121 :phone:**</a> to ask about the process in your county.
 
   If you find ${x.name_full()}'s address, you can add it to the Proof of Delivery section of your forms. Be sure to deliver the forms to ${x.name_full()} the way you list on the forms.
 continue button field: x.notice_by_publication
@@ -936,44 +933,83 @@ fields:
 code: |
   def court_county_lookup(lowercase=False):
     all_court_counties = court_list._load_courts()['address_county'].items()
-    filtered_courts = [(-1, "cook")] if lowercase else [(-1, "Cook")]
+    filtered_courts = [(-1, "cook"), (-2, "kane")] if lowercase else [(-1, "Cook"), (-2, "Kane")]
     for court in all_court_counties:
-      if court[1] != "Cook":
+      if court[1] != "Cook" and court[1] != "Kane":
         court_name = court[1].lower() if lowercase else court[1]
         filtered_courts.append((court[0],court_name))
     return sorted( filtered_courts, key=lambda y: y[1])
+
 ---
 depends on:
   - trial_court_index
   - cook_district
+  - kane_district
 code: |
   if trial_court_index == -1:
-    trial_court = court_list.as_court('trial_court', cook_district)
-    trial_court.address.county = "Cook"
+    trial_court = court_list.as_court('trial_court', int(cook_district))
+
+  elif trial_court_index == -2:
+    trial_court = court_list.as_court('trial_court', int(kane_district))
+  
   else:
     trial_court = court_list.as_court('trial_court', trial_court_index)
-  #judicial_district_ordinal = str(trial_court.circuit)
+    
   court_name = str(trial_court.name)
   court_street_address = str(trial_court.address.address)
   court_city = str(trial_court.address.city)
   court_state = str(trial_court.address.state)
   court_zip = str(trial_court.address.zip)
-  court_county = str(trial_court.address.county)
   courthouse_info = court_name + ", " + court_street_address + ", " + court_city + ", " + court_state
 ---
 id: Cook County district
 question: |
   In which Cook County courthouse will you file your case?
+subquestion: |  
+  ${ collapse_template(cook_district_help) }  
+fields: 
+  - no label: cook_district
+    input type: radio
+    choices:
+      - First Municipal District, Daley Center, 50 W. Washington Street, Chicago: 15
+      - Second Municipal District, 5600 Old Orchard Road, Skokie: 16
+      - Third Municipal District, 2121 Euclid Avenue, Rolling Meadows: 17
+      - Fourth Municipal District, 1500 Maybrook Drive, Maywood: 18
+      - Fifth Municipal District, 10220 S. 76th Avenue, Bridgeview: 19
+      - Sixth Municipal District, 16501 South Kedzie Parkway, Markham: 20
+---
+template: cook_district_help
+subject: |
+  **What if I am not sure?**
+content: |  
+  For assistance you can contact Illinois Court Help:
+
+  * **[Visit the Illinois Court Help website :external-link:](https://www.ilcourthelp.gov/)**,
+  * <a href="tel:833-411-1121">**Call (833) 411-1121 :phone:**</a>, or
+  * <a href="sms:833-411-1121">**Text (833) 411-1121 :comment:**</a>.
+---
+id: Kane County district
+question: |
+  In which Kane County courthouse is your case?
 subquestion: |
-  If you are not sure, visit **[Illinois Court Help](https://www.ilcourthelp.gov/)**, or you can call or text (833) 411-1121 for assistance.
-field: cook_district
-choices:
-  - First Municipal District, Daley Center, 50 W. Washington Street, Chicago: 15
-  - Second Municipal District, 5600 Old Orchard Road, Skokie: 16
-  - Third Municipal District, 2121 Euclid Avenue, Rolling Meadows: 17
-  - Fourth Municipal District, 1500 Maybrook Drive, Maywood: 18
-  - Fifth Municipal District, 10220 S. 76th Avenue, Bridgeview: 19
-  - Sixth Municipal District, 16501 South Kedzie Parkway, Markham: 20
+  ${ collapse_template(kane_district_help) }  
+fields: 
+  - no label: kane_district
+    input type: radio
+    choices:
+      - Kane County Courthouse, 100 S. 3rd Street, Geneva: 52
+      - Kane County Judicial Center, 37W777 Route 38, St. Charles: 53
+      - Kane County Juvenile Justice Center, 37W655 Route 38, St. Charles: 54
+---
+template: kane_district_help
+subject: |
+  **What if I am not sure?**
+content: |
+  For assistance you can contact Illinois Court Help:
+
+  * **[Visit the Illinois Court Help website :external-link:](https://www.ilcourthelp.gov/)**,
+  * <a href="tel:833-411-1121">**Call (833) 411-1121 :phone:**</a>, or
+  * <a href="sms:833-411-1121">**Text (833) 411-1121 :comment:**</a>.
 ---
 id: hearing scheduled
 question: |
@@ -1464,13 +1500,10 @@ review:
     button: |
       **Date ${other_parties[0].name_full()} appointed guardian:**
       ${guardianship_date}
-  - Edit: 
-      - original_county_index
-      - recompute:
-        - original_court
+  - Edit: original_county
     button: |
       **County of the court that appointed ${other_parties[0].name_full()}:**
-      ${ original_court.address.county }
+      ${ original_county }
   - Edit: case_number
     button: |
       **Case number:**
@@ -1685,7 +1718,10 @@ review:
     button: |
       **County where you will file the petition:**
       ${ trial_court.address.county }
-  - Edit: cook_district
+  - Edit: 
+      - cook_district
+      - recompute:
+        - trial_court
     button: |
       **Cook County courthouse:**
       % if cook_district == "15":
@@ -1700,8 +1736,28 @@ review:
       ${ "Fifth Municipal District, 10220 S. 76th Avenue, Bridgeview" }
       % elif cook_district == "20":
       ${ "Sixth Municipal District, 16501 South Kedzie Parkway, Markham" }
-      % endif      
-    show if: trial_court_index == -1  
+      % elif cook_district == "21":
+      ${ "Domestic Violence Court, 555 W. Harrison Street, Chicago" }
+      % else:
+      No courthouse selected
+      % endif
+    show if: trial_court_index == -1
+  - Edit:
+      - kane_district
+      - recompute:
+        - trial_court
+    button: |
+      **Kane County courthouse:**
+      % if kane_district == "52":
+      ${ "Kane County Courthouse, 100 S. 3rd Street, Geneva" }
+      % elif kane_district == "53":
+      ${ "Kane County Judicial Center, 37W777 Route 38, St. Charles" }
+      % elif kane_district == "54":
+      ${ "Kane County Juvenile Justice Center, 37W655 Route 38, St. Charles" }
+      % else:
+      No courthouse selected
+      % endif
+    show if: trial_court_index == -2
   - Edit: has_court_date
     button: |
       **Do you already have a court date scheduled for your hearing?**
@@ -1835,13 +1891,10 @@ review:
     button: |
       **Date ${other_parties[0].name_full()} appointed guardian:**
       ${guardianship_date}
-  - Edit: 
-      - original_county_index
-      - recompute:
-        - original_court
+  - Edit: original_county
     button: |
       **County of the court that appointed ${other_parties[0].name_full()}:**
-      ${ original_court.address.county }
+      ${ original_county }
   - Edit: case_number
     button: |
       **Case number:**
@@ -1908,7 +1961,10 @@ review:
     button: |
       **County where you will file the petition:**
       ${ trial_court.address.county }
-  - Edit: cook_district
+  - Edit: 
+      - cook_district
+      - recompute:
+        - trial_court
     button: |
       **Cook County courthouse:**
       % if cook_district == "15":
@@ -1923,8 +1979,28 @@ review:
       ${ "Fifth Municipal District, 10220 S. 76th Avenue, Bridgeview" }
       % elif cook_district == "20":
       ${ "Sixth Municipal District, 16501 South Kedzie Parkway, Markham" }
-      % endif      
-    show if: trial_court_index == -1  
+      % elif cook_district == "21":
+      ${ "Domestic Violence Court, 555 W. Harrison Street, Chicago" }
+      % else:
+      No courthouse selected
+      % endif
+    show if: trial_court_index == -1
+  - Edit:
+      - kane_district
+      - recompute:
+        - trial_court
+    button: |
+      **Kane County courthouse:**
+      % if kane_district == "52":
+      ${ "Kane County Courthouse, 100 S. 3rd Street, Geneva" }
+      % elif kane_district == "53":
+      ${ "Kane County Judicial Center, 37W777 Route 38, St. Charles" }
+      % elif kane_district == "54":
+      ${ "Kane County Juvenile Justice Center, 37W655 Route 38, St. Charles" }
+      % else:
+      No courthouse selected
+      % endif
+    show if: trial_court_index == -2
   - Edit: has_court_date
     button: |
       **Do you already have a court date scheduled for your hearing?**
