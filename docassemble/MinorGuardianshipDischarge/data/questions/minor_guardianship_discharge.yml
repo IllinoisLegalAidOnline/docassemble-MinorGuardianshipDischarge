@@ -72,7 +72,6 @@ code: |
   nav.set_section('section_guardian')
   if user_is_parent:
     guardian.name.first
-    set_important_trait
     get_address(guardian, child)
   else:
     users[0].name.first
@@ -83,6 +82,8 @@ code: |
   case_number
   why_started
   why_end
+  if user_is_parent:
+    current_housing
   about_notice
   
   if user_is_parent and guardian.knows_delivery_method:
@@ -90,13 +91,15 @@ code: |
     guardian.delivery_date    
 
   nav.set_section('section_family')
-  family_members.gather()
+  if family_members.there_are_any:
+    family_members.gather()
+  
   others_agree
 
   nav.set_section('section_filing')
-  if trial_court_index == -1:
-    cook_district
-  elif trial_court_index == -2:
+  #if trial_court_index == -1:
+  #  cook_district
+  if trial_court_index == -2:
     kane_district
   courthouse_info
   if has_court_date:
@@ -112,6 +115,7 @@ code: |
   set_progress(100)
   nav.set_section('section_download')
   forms_assembling
+  list_delivery_parties
   build_lives_with_list
   refresh_delivery_bundle
   get_docs_screen
@@ -260,10 +264,13 @@ id: user is parent
 question: |
   Are you ${child.name_full()}'s parent?
 subquestion: |
-  If you are ${child.name_full()}'s biological, adoptive, or adjudicated parent, click **Yes**.
+  If you are ${child.name_full()}'s biological parent, adoptive parent, or **{adjudicated parent}**, click **Yes**.
 fields:
   - no label: user_is_parent
     datatype: yesnoradio
+terms:
+  adjudicated parent: |
+    An **adjudicated parent** is a someone a court found to be a child's parent.
 ---
 id: user is guardian
 question: |
@@ -271,10 +278,13 @@ question: |
 subquestion: |
   If you are ${child.name_full()}'s court-appointed plenary guardian, click **Yes**. 
   
-  If you are ${child.name_full()}'s short-term guardian or a standby guardian, click **No**.
+  If you are ${child.name_full()}'s **{short-term guardian}** or a standby guardian, click **No**.
 fields:
   - no label: user_is_guardian
     datatype: yesnoradio
+terms:
+  - short-term guardian: |
+       A short-term guardian is someone who is responsible for a child for one year or less. A short-term guardian has temporary authority to make medical, educational, and personal decisions for a child.
 ---
 id: parental rights terminated
 question: |
@@ -392,15 +402,15 @@ event: child_outside_illinois
 question: |
   Sorry
 subquestion: |
-  Based on your answers, ${child.name_full()} does not live in Illinois. This is a requirement for asking to end guardianship of a child in Illinois.
+  Based on your answers, ${child.name_full()} does not live in Illinois. This program can only be used to end the guardianship of a child in Illinois.
 
   If you want to end a guardianship outside Illinois, you can use the [**Legal Services Corporation website**](https://www.lsc.gov/about-lsc/what-legal-aid/get-legal-help) to find a legal aid organization in another state.
 buttons:
   - Exit: exit
   - Restart: restart
 ---
-#sets:
-#  - family_members[0].name.first
+sets:
+  - guardian.name.first
 id: current guardian name
 question: |
   Who is the current legal guardian of ${child.name_full()}?
@@ -475,7 +485,7 @@ question: |
   % endif
 subquestion: |
   % if user_is_parent:
-  If the court that ordered the guardianship was not in Illinois, you should click **No** even if ${family_members[0].name_full()} lives in Illinois. 
+  If the court that ordered the guardianship was not in Illinois, you should click **No** even if ${guardian.name_full()} lives in Illinois. 
   % else:
   If the court that ordered the guardianship was not in Illinois, you should click **No** even if you live in Illinois. 
   % endif
@@ -487,7 +497,7 @@ fields:
       val('court_in_il') === true
     help: |
       % if user_is_parent:
-      You should pick the county where the court that ordered the guardianship is. This may or may not be the same county as the one ${family_members[0].name_full()} lives in.
+      You should pick the county where the court that ordered the guardianship is. This may or may not be the same county as the one ${guardian.name_full()} lives in.
       % else:
       You should pick the county where the court that ordered the guardianship is. This may or may not be the same county as the one you live in.
       % endif
@@ -524,7 +534,7 @@ question: |
   Why was a guardianship of ${child.name_full()} set up?
 subquestion: |
   % if user_is_parent:
-  Explain why ${family_members[0].name_full()} was appointed as ${child.name_full()}'s guardian. For example, there may have been a period of time when you were not available to provide care.
+  Explain why ${guardian.name_full()} was appointed as ${child.name_full()}'s guardian. For example, there may have been a period of time when you were not available to provide care.
   % else:
   Explain why you were appointed as ${child.name_full()}'s guardian. For example, there may have been a period of time when their parents were not available to provide care.
   % endif
@@ -538,13 +548,13 @@ fields:
 id: why end
 question: |
   % if user_is_parent:
-  What has changed so that ${family_members[0].name_full()} no longer needs to be ${child.name_full()}'s guardian?
+  What has changed so that ${guardian.name_full()} no longer needs to be ${child.name_full()}'s guardian?
   % else:
   What has changed so that you no longer need to be ${child.name_full()}'s guardian?
   % endif
 subquestion: |
   % if user_is_parent:
-  Explain why ${family_members[0].name_full()} does not need to be ${child.name_full()}'s guardian. For example, you or another family member may now be available to care for ${child.name_full()}.
+  Explain why ${guardian.name_full()} does not need to be ${child.name_full()}'s guardian. For example, you or another family member may now be available to care for ${child.name_full()}.
   % else:
   Explain why you do not need to be ${child.name_full()}'s guardian. For example, their parent or another family member may now be available to care for ${child.name_full()}.
 
@@ -556,6 +566,19 @@ fields:
     input type: area
     maxlength: 500
     label above field: True
+---
+id: current housing situation
+question: |
+  What is your current housing situation?
+subquestion: |
+  Courts want to be sure that children are going to safe and stable homes. You should briefly mention where you live, whether you own or rent your home, and other important information.
+  
+  You may also be asked to prove your living situation by providing a lease, utility bills, or other documents.
+fields:
+  - "The petition will include a sentence that starts,[NEWLINE]**My current housing situation is...**": current_housing
+    input type: area
+    maxlength: 250
+    rows: 4
 ---
 #id: other relatives
 #question: |
@@ -595,10 +618,12 @@ content: |
   If ${child.name_full()} is not married, people closely related to ${child.name_full()} will need to be notified about the petition. These people include:
 
   * ${child.name_full()}'s parents,
-  * ${child.name_full()}'s adult siblings, and
+  * ${child.name_full()}'s adult siblings,
   * ${child.name_full()}'s short-term guardian, if any.
 
   If ${child.name_full()} has none of the above relatives, their closest adult relatives will need to be notified. This could include grandparents, aunts, or uncles.
+
+  If the guardianship order is less than six months old, you may also want to notify ${child.name_full()}'s Guardian ad Litem, if they have one.
 ---
 id: there are any other parties
 question: |
@@ -614,14 +639,19 @@ subquestion: |
 
   * ${child.name_full()}'s parents,
   * ${child.name_full()}'s adult siblings, and
-  * ${child.name_full()}'s short-term guardian, if any.
+  * ${child.name_full()}'s **{short-term guardian}**, if any.
 
   You will need to list the names of anyone related to ${child.name_full()} in these ways.
 
   If ${child.name_full()} has none of the above relatives, their closest adult relatives will need to be notified. This could include grandparents, aunts, or uncles.
+
+  If the guardianship order is less than six months old, you may also want to notify ${child.name_full()}'s Guardian ad Litem, if they have one.
 fields:
   - no label: family_members.there_are_any
     datatype: yesnoradio
+terms:
+  - short-term guardian: |
+       A short-term guardian is someone who is responsible for a child for one year or less. A short-term guardian has temporary authority to make medical, educational, and personal decisions for a child.
 ---
 id: there is another other parties
 question: |
@@ -646,6 +676,7 @@ fields:
       - "Some **other adult** who has had **legal or physical custody** of ${ child.name_full()}": custody
       - "${child.name_full()}'s **spouse**": spouse
       - "${child.name_full()}'s **short-term guardian**": short
+      - "${child.name_full()}'s **Guardian at Litem**": gal
       - "A person with a **different relationship** to ${child.name_full()}": other
 ---
 id: other parties live with
@@ -659,11 +690,11 @@ fields:
 ---
 id: guardian lives with child
 question: |
-  Does ${family_members[0].name_full()} live with ${child.name_full()}?
+  Does ${guardian.name_full()} live with ${child.name_full()}?
 subquestion: |
-  If ${family_members[0].name_full()} lives at ${child.address.on_one_line(bare=True)}, click **Yes**.
+  If ${guardian.name_full()} lives at ${child.address.on_one_line(bare=True)}, click **Yes**.
 fields:
-  - no label: family_members[0].lives_with_child
+  - no label: guardian.lives_with_child
     datatype: yesnoradio
 ---
 id: know other parties address
@@ -710,16 +741,12 @@ continue button field: x.notice_by_publication
 reconsider: True
 code: |
   temp_list = []
-  if family_members.number_gathered() > 1:
+  if guardian.lives_with_child:
+    temp_list.append(guardian)
+  if family_members.there_are_any:
     for index, party in enumerate(family_members):
-      if index == 0:
-        if party.lives_with_child:
-          temp_list.append(party)
-      else:
-        if party.lives_with_child:
-          temp_list.append(party)
-  elif family_members[0].lives_with_child:
-    temp_list.append(family_members[0])
+      if party.lives_with_child:
+        temp_list.append(party)
   live_with_parties = ALPeopleList("live_with_parties", elements = temp_list)
   build_lives_with_list = True
 ---
@@ -756,9 +783,9 @@ question: |
   Giving notice
 subquestion: |
   % if user_is_parent and child.age_in_years() < 14:
-  You will need to give notice to ${family_members[0].name_full()} and ${child.name_full()}'s **{close relatives}** that you are asking the court to end the guardianship. This makes sure everyone involved knows about the case and has a chance to respond or appear in court.
+  You will need to give notice to ${guardian.name_full()} and ${child.name_full()}'s **{close relatives}** that you are asking the court to end the guardianship. This makes sure everyone involved knows about the case and has a chance to respond or appear in court.
   % elif user_is_parent:
-  You will need to give notice to ${family_members[0].name_full()}, ${child.name_full()}, and ${child.name_full()}'s **{close relatives}** that you are asking the court to end the guardianship. This makes sure everyone involved knows about the case and has a chance to respond or appear in court.
+  You will need to give notice to ${guardian.name_full()}, ${child.name_full()}, and ${child.name_full()}'s **{close relatives}** that you are asking the court to end the guardianship. This makes sure everyone involved knows about the case and has a chance to respond or appear in court.
   % elif child.age_in_years() < 14:
   You will need to give notice to ${child.name_full()}'s **{close relatives}** that you are asking the court to end the guardianship. This makes sure everyone involved knows about the case and has a chance to respond or appear in court.
   % else:
@@ -823,7 +850,7 @@ generic object: ALIndividual
 question: |
   How will you send your forms to ${ x.name_full() }?
 subquestion: |
-  You must deliver your forms by hand, by mail, or through a delivery company. You cannot use email.
+  You must deliver your forms by hand, by mail, or through a delivery company.
   
   If you do not know this now, be sure to add it to the Proof of Delivery section of your forms later.
 fields:
@@ -915,21 +942,23 @@ validation code: |
 id: others agreement
 continue button field: others_agree
 question: |
-  % if family_members.number_gathered() > 1:
-  About ${family_members[0].name_full()} and the others
+  % if user_is_parent:
+  % if family_members.there_are_any:
+  About ${guardian.name_full()} and the others
   % else:
+  About ${guardian.name_full()}
+  % endif
+  % else:
+  % if family_members.number_gathered() == 1:
   About ${family_members[0].name_full()}
+  % else:
+  About ${family_members[0].name_full()} and the others
+  % endif
   % endif
 subquestion: |
-  % if family_members.number_gathered() > 1:
-  If ${family_members.full_names(and_string=word("or"))} do not want the guardianship to end, they may appear in court to tell the judge why.
+  If ${delivery_parties.full_names(and_string=word("or"))} ${agree_do_does} not want the guardianship to end, they may appear in court to tell the judge why.
 
   If you think any of ${child.name_full()}'s relatives will disagree with ending the guardianship, you may want a lawyer to help you. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
-  % else:
-  If ${family_members[0].name_full()} does not want the guardianship to end, they may appear in court to tell the judge why.
-
-  If you think ${family_members[0].name_full()} will disagree with ending the guardianship, you may want a lawyer to help you. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
-  % endif
 ---
 id: user name
 sets:
@@ -1240,11 +1269,29 @@ subquestion: |
   
   [NEWLINE]
 ---
+reconsider: True
+code: |
+  delivery_storage_list = []
+  if user_is_parent:
+    delivery_storage_list.append(guardian)
+  if family_members.there_are_any:
+    for person in family_members:
+      delivery_storage_list.append(person)
+  for index in range(1, users.number_gathered()):
+    if not users[index].is_joining:
+      delivery_storage_list.append(users[index])
+  delivery_parties = ALPeopleList("delivery_parties", elements = delivery_storage_list)
+  if delivery_parties.number_gathered() > 1:
+    agree_do_does = "do"
+  else:
+    agree_do_does = "does"
+  list_delivery_parties = True
+---
 id: get docs screen
 event: get_docs_screen
 question: |
   Download
-subquestion: |
+subquestion: |  
   Your forms are ready. View and download your forms below. Click **:edit: Make changes** to fix any mistakes.
 
   Read the instructions to learn what to do next.
@@ -1306,16 +1353,15 @@ reconsider: True
 code: |
   deliveries_to_bundle = []
   delivery_bundle.enabled = True
-  family_members[0].proof_of_delivery.enabled = False
-  deliveries_to_bundle.append(family_members[0].proof_of_delivery)
+  guardian.proof_of_delivery.enabled = False
+  deliveries_to_bundle.append(guardian.proof_of_delivery)
   if child.age_in_years() >= 14:
     child.proof_of_delivery.enabled = True
     deliveries_to_bundle.append(child.proof_of_delivery)
-  if family_members.number_gathered() > 1:
-    for index, party in enumerate(family_members):
-      if index != 0:
-        party.proof_of_delivery.enabled = True
-        deliveries_to_bundle.append(party.proof_of_delivery)
+  if family_members.there_are_any:
+    for party in family_members:
+      party.proof_of_delivery.enabled = True
+      deliveries_to_bundle.append(party.proof_of_delivery)
   delivery_bundle.elements = deliveries_to_bundle
   refresh_delivery_bundle = True
 ---
@@ -1383,52 +1429,52 @@ attachment:
         
       - "document_name": ${ "Petition to Discharge Guardianship of a Minor, Notice of Court Date for Motion"}
       - "delivery_party1_name_full": | 
-          ${ family_members[0].name_full() }
-      - "delivery_party1_mail_address_on_one_line": ${ family_members[0].address.on_one_line(bare=True) }
-      - "delivery_party1_email": ${ family_members[0].delivery_email if family_members[0].knows_delivery_method else '' }
-      - "delivery_party1_email_efsp": ${ family_members[0].delivery_efsp_email if family_members[0].knows_delivery_method else '' }
-      - "is_delivery_party1_hand_yes": ${ family_members[0].hand_delivery if family_members[0].knows_delivery_method else '' }
-      - "is_delivery_party1_mail_yes": ${ family_members[0].mail_delivery if family_members[0].knows_delivery_method else '' }
-      - "is_delivery_party1_efm_yes": ${ family_members[0].efm_delivery if family_members[0].knows_delivery_method else '' }
-      - "is_delivery_party1_email_yes": ${ family_members[0].email_delivery if family_members[0].knows_delivery_method else '' }
-      - "delivery_party1_date": ${ family_members[0].delivery_date if family_members[0].knows_delivery_method and family_members[0].knows_delivery_date else '' }
-      - "delivery_party1_time": ${ format_time(family_members[0].delivery_time, format='h:mm a') if family_members[0].knows_delivery_method and family_members[0].knows_delivery_time else '' }
+          ${ delivery_parties[0].name_full() }
+      - "delivery_party1_mail_address_on_one_line": ${ delivery_parties[0].address.on_one_line(bare=True) }
+      - "delivery_party1_email": ${ delivery_parties[0].delivery_email if delivery_parties[0].knows_delivery_method else '' }
+      - "delivery_party1_email_efsp": ${ delivery_parties[0].delivery_efsp_email if delivery_parties[0].knows_delivery_method else '' }
+      - "is_delivery_party1_hand_yes": ${ delivery_parties[0].hand_delivery if delivery_parties[0].knows_delivery_method else '' }
+      - "is_delivery_party1_mail_yes": ${ delivery_parties[0].mail_delivery if delivery_parties[0].knows_delivery_method else '' }
+      - "is_delivery_party1_efm_yes": ${ delivery_parties[0].efm_delivery if delivery_parties[0].knows_delivery_method else '' }
+      - "is_delivery_party1_email_yes": ${ delivery_parties[0].email_delivery if delivery_parties[0].knows_delivery_method else '' }
+      - "delivery_party1_date": ${ delivery_parties[0].delivery_date if delivery_parties[0].knows_delivery_method and delivery_parties[0].knows_delivery_date else '' }
+      - "delivery_party1_time": ${ format_time(delivery_parties[0].delivery_time, format='h:mm a') if delivery_parties[0].knows_delivery_method and delivery_parties[0].knows_delivery_time else '' }
       
-      - "is_delivery_party1_not_electronic": ${ True if family_members[0].knows_delivery_method else '' }
+      - "is_delivery_party1_not_electronic": ${ True if delivery_parties[0].knows_delivery_method else '' }
       - "delivery_party1_mail_location": |
-          % if family_members[0].knows_delivery_method and family_members[0].mail_delivery:
-          % if family_members[0].delivery_mail_address != "" and family_members[0].delivery_mail_city != "" and family_members[0].delivery_mail_state != "":
-          ${family_members[0].delivery_mail_address }, ${family_members[0].delivery_mail_city}, ${ state_name(family_members[0].delivery_mail_state) }
-          % elif family_members[0].delivery_mail_address != "" and family_members[0].delivery_mail_city != "":
-          ${family_members[0].delivery_mail_address }, ${family_members[0].delivery_mail_city}
-          % elif family_members[0].delivery_mail_address != "" and family_members[0].delivery_mail_state != "":
-          ${family_members[0].delivery_mail_address }, ${ state_name(family_members[0].delivery_mail_state) }
-          % elif family_members[0].delivery_mail_city != "" and family_members[0].delivery_mail_state != "":
-          ${family_members[0].delivery_mail_city}, ${ state_name(family_members[0].delivery_mail_state) }
-          % elif family_members[0].delivery_mail_address != "":
-          ${family_members[0].delivery_mail_address}
-          % elif family_members[0].delivery_mail_city != "":
-          ${family_members[0].delivery_mail_city}
+          % if delivery_parties[0].knows_delivery_method and delivery_parties[0].mail_delivery:
+          % if delivery_parties[0].delivery_mail_address != "" and delivery_parties[0].delivery_mail_city != "" and delivery_parties[0].delivery_mail_state != "":
+          ${delivery_parties[0].delivery_mail_address }, ${delivery_parties[0].delivery_mail_city}, ${ state_name(delivery_parties[0].delivery_mail_state) }
+          % elif delivery_parties[0].delivery_mail_address != "" and delivery_parties[0].delivery_mail_city != "":
+          ${delivery_parties[0].delivery_mail_address }, ${delivery_parties[0].delivery_mail_city}
+          % elif delivery_parties[0].delivery_mail_address != "" and delivery_parties[0].delivery_mail_state != "":
+          ${delivery_parties[0].delivery_mail_address }, ${ state_name(delivery_parties[0].delivery_mail_state) }
+          % elif delivery_parties[0].delivery_mail_city != "" and delivery_parties[0].delivery_mail_state != "":
+          ${delivery_parties[0].delivery_mail_city}, ${ state_name(delivery_parties[0].delivery_mail_state) }
+          % elif delivery_parties[0].delivery_mail_address != "":
+          ${delivery_parties[0].delivery_mail_address}
+          % elif delivery_parties[0].delivery_mail_city != "":
+          ${delivery_parties[0].delivery_mail_city}
           % else:
-          ${state_name(family_members[0].delivery_mail_state)}
+          ${state_name(delivery_parties[0].delivery_mail_state)}
           % endif
           % else:
           ${ "" }
           % endif
-      - "is_delivery_party1_jail_yes": ${ True if family_members[0].knows_delivery_method and family_members[0].jail_delivery else '' }
+      - "is_delivery_party1_jail_yes": ${ True if delivery_parties[0].knows_delivery_method and delivery_parties[0].jail_delivery else '' }
       - "delivery_party1_jail_name": |
-          % if family_members[0].knows_delivery_method and family_members[0].jail_delivery:
-          % if family_members[0].delivery_jail_name != "" and family_members[0].jail_delivery_address.address != "" and family_members[0].jail_delivery_address.city != "" and family_members[0].jail_delivery_address.state != "":
-          ${ family_members[0].delivery_jail_name }, ${ family_members[0].jail_delivery_address.on_one_line(bare=True)}
-          % elif family_members[0].delivery_jail_name == "":
-          ${ family_members[0].jail_delivery_address.on_one_line(bare=True)}
+          % if delivery_parties[0].knows_delivery_method and delivery_parties[0].jail_delivery:
+          % if delivery_parties[0].delivery_jail_name != "" and delivery_parties[0].jail_delivery_address.address != "" and delivery_parties[0].jail_delivery_address.city != "" and delivery_parties[0].jail_delivery_address.state != "":
+          ${ delivery_parties[0].delivery_jail_name }, ${ delivery_parties[0].jail_delivery_address.on_one_line(bare=True)}
+          % elif delivery_parties[0].delivery_jail_name == "":
+          ${ delivery_parties[0].jail_delivery_address.on_one_line(bare=True)}
           % else:
-          ${ family_members[0].delivery_jail_name }
+          ${ delivery_parties[0].delivery_jail_name }
           % endif
           % else:
           ${""}
           % endif
-      - "is_additional_proof_delivery_yes": ${ True if family_members.number_gathered() > 1 or child.age_in_years() >= 14 else False }
+      - "is_additional_proof_delivery_yes": ${ True if delivery_parties.number_gathered() > 1 or child.age_in_years() >= 14 else False }
       - "hearing_date": ${hearing_date if has_court_date else ""}
       - "hearing_time": ${format_time(hearing_time, format='h:mm') if has_court_date and hearing_time != "" else ""}
       - "hearing_am_checkbox": ${True if has_court_date and format_time(hearing_time, format='a')=='AM' and hearing_time != "" else ""}
@@ -1727,10 +1773,6 @@ delete buttons: True
 confirm: True
 read only: important
 ---
-code: |
-  family_members[0].important = {'delete': False, 'edit': True}
-  set_important_trait = True
----
 id: party review screen
 section: Child's parents, caregivers, and relatives
 continue button field: x.review_party
@@ -1755,6 +1797,8 @@ review:
       ${child.name_full()}'s spouse
       % elif x.relationship == "short":
       ${child.name_full()}'s short-term guardian
+      % elif x.relationship == "gal":
+      ${child.name_full()}'s Guardian ad Litem
       % else:
       A person with a relationship to ${child.name_full()} other than parent, adult sibling, custodian, spouse, or short-term guardian.
       % endif
